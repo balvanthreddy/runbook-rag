@@ -42,6 +42,10 @@ services:
       RAG_API_KEYS: ${RAG_API_KEYS:-}
     ports:
       - "8080:8080"
+    volumes:
+      # Demo corpus, ingestable from inside the container:
+      #   docker compose exec api runbook-rag-ingest /sample_docs
+      - ./sample_docs:/sample_docs:ro
     depends_on:
       db:
         condition: service_healthy
