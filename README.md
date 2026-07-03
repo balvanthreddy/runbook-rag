@@ -3,7 +3,7 @@
 Citation-backed answers to operational questions, grounded in your team's
 runbooks — built and operated like a production service, not a demo.
 
-[![CI](https://github.com/balvanthgandra/runbook-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/balvanthgandra/runbook-rag/actions/workflows/ci.yml)
+[![CI](https://github.com/balvanthreddy/runbook-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/balvanthreddy/runbook-rag/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 
@@ -92,7 +92,7 @@ The stack runs fully offline with deterministic fake providers (keyword
 retrieval is fully functional; answers are canned):
 
 ```bash
-git clone https://github.com/balvanthgandra/runbook-rag && cd runbook-rag
+git clone https://github.com/balvanthreddy/runbook-rag && cd runbook-rag
 docker compose up -d --build
 docker compose exec api runbook-rag-ingest /sample_docs
 

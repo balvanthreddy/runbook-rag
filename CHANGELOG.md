@@ -37,5 +37,5 @@ Initial release.
   coverage gate, eval gate, image build, Helm lint, Terraform validate;
   release workflow publishing semver images to GHCR.
 
-[Unreleased]: https://github.com/balvanthgandra/runbook-rag/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/balvanthgandra/runbook-rag/releases/tag/v0.1.0
+[Unreleased]: https://github.com/balvanthreddy/runbook-rag/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/balvanthreddy/runbook-rag/releases/tag/v0.1.0

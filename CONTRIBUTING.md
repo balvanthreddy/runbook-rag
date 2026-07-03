@@ -6,7 +6,7 @@ tested changes over large drops.
 ## Development setup
 
 ```bash
-git clone https://github.com/balvanthgandra/runbook-rag && cd runbook-rag
+git clone https://github.com/balvanthreddy/runbook-rag && cd runbook-rag
 python3 -m venv .venv && source .venv/bin/activate
 make install                 # editable install with dev deps
 make test                    # unit tests — no database needed

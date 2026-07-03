@@ -56,8 +56,8 @@ runbook-rag-ingest = "runbook_rag.ingestion.cli:main"
 runbook-rag-eval = "runbook_rag.evals.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/balvanthgandra/runbook-rag"
-Documentation = "https://github.com/balvanthgandra/runbook-rag/tree/main/docs"
+Homepage = "https://github.com/balvanthreddy/runbook-rag"
+Documentation = "https://github.com/balvanthreddy/runbook-rag/tree/main/docs"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/runbook_rag"]
