@@ -93,3 +93,10 @@ markers = [
 
 [tool.coverage.run]
 source = ["src/runbook_rag"]
+# CLI entrypoints are exercised as real commands in CI (ingest + eval steps),
+# which coverage cannot observe; tracing activates only with the otel extra.
+omit = [
+    "src/runbook_rag/ingestion/cli.py",
+    "src/runbook_rag/evals/cli.py",
+    "src/runbook_rag/observability/tracing.py",
+]

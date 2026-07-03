@@ -9,6 +9,7 @@ separate search engine at this scale — see ADR-0001.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 
 import asyncpg
@@ -68,6 +69,22 @@ class IngestOutcome:
 
 def _to_pgvector(vector: list[float]) -> str:
     return "[" + ",".join(f"{v:.8f}" for v in vector) + "]"
+
+
+_WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]+")
+
+
+def build_or_query(text: str) -> str:
+    """Convert a natural-language question into an OR'd websearch query.
+
+    ``websearch_to_tsquery`` ANDs plain terms, so a long question like
+    "how do I see the logs of a crashed container" only matches chunks
+    containing *every* non-stopword — usually none. Questions are recall
+    queries: OR the terms and let ``ts_rank`` (more matched terms → higher
+    rank) plus RRF fusion handle precision.
+    """
+    words = _WORD_RE.findall(text)
+    return " OR ".join(dict.fromkeys(words))  # dedupe, keep order
 
 
 class VectorStore:
@@ -200,6 +217,9 @@ class VectorStore:
         return [self._row_to_result(row) for row in rows]
 
     async def keyword_search(self, text: str, limit: int) -> list[SearchResult]:
+        ts_query = build_or_query(text)
+        if not ts_query:
+            return []
         query = f"""
             SELECT {_RESULT_COLUMNS},
                    ts_rank(c.tsv, websearch_to_tsquery('english', $1)) AS score
@@ -210,7 +230,7 @@ class VectorStore:
             LIMIT $2
         """  # noqa: S608
         async with self._pool.acquire() as conn:
-            rows = await conn.fetch(query, text, limit)
+            rows = await conn.fetch(query, ts_query, limit)
         return [self._row_to_result(row) for row in rows]
 
     async def list_documents(self) -> list[dict[str, object]]:
