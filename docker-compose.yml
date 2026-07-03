@@ -1,0 +1,73 @@
+# Local development stack.
+#
+#   docker compose up -d --build          # db + api
+#   docker compose --profile obs up -d    # + Prometheus + Grafana
+#
+# Credentials below are local-only defaults for a throwaway container;
+# every deployed environment must inject its own via environment/secrets.
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: runbook
+      POSTGRES_PASSWORD: runbook
+      POSTGRES_DB: runbook_rag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U runbook -d runbook_rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      RAG_DATABASE_URL: postgresql://runbook:runbook@db:5432/runbook_rag
+      RAG_LOG_FORMAT: json
+      # Offline defaults so the stack runs without any external account.
+      # Point these at real providers via a .env file when needed.
+      RAG_EMBEDDING_PROVIDER: ${RAG_EMBEDDING_PROVIDER:-fake}
+      RAG_EMBEDDING_DIM: ${RAG_EMBEDDING_DIM:-256}
+      RAG_EMBEDDING_BASE_URL: ${RAG_EMBEDDING_BASE_URL:-}
+      RAG_EMBEDDING_API_KEY: ${RAG_EMBEDDING_API_KEY:-}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-}
+      RAG_LLM_PROVIDER: ${RAG_LLM_PROVIDER:-fake}
+      RAG_LLM_BASE_URL: ${RAG_LLM_BASE_URL:-}
+      RAG_LLM_API_KEY: ${RAG_LLM_API_KEY:-}
+      RAG_LLM_MODEL: ${RAG_LLM_MODEL:-}
+      RAG_API_KEYS: ${RAG_API_KEYS:-}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    profiles: ["obs"]
+    volumes:
+      - ./deploy/compose/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    profiles: ["obs"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./deploy/compose/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./deploy/compose/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/default.yml:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata:
