@@ -1,0 +1,13 @@
+apiVersion: v2
+name: runbook-rag
+description: Citation-backed retrieval service for operational runbooks
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - rag
+  - llm
+  - sre
+  - runbooks
+maintainers:
+  - name: Balvanth Reddy Gandra

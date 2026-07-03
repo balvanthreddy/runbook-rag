@@ -1,0 +1,96 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/balvanthgandra/runbook-rag
+  tag: ""           # defaults to chart appVersion
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}   # e.g. eks.amazonaws.com/role-arn for IRSA (Bedrock access)
+  name: ""
+
+# Non-secret configuration; rendered into the Deployment as env vars.
+config:
+  logLevel: INFO
+  logFormat: json
+  embeddingProvider: openai_compatible
+  embeddingBaseUrl: https://api.openai.com/v1
+  embeddingModel: text-embedding-3-small
+  embeddingDim: "1536"
+  llmProvider: openai_compatible
+  llmBaseUrl: https://api.openai.com/v1
+  llmModel: gpt-4o-mini
+  retrievalTopK: "5"
+
+# Secrets are NEVER templated into the chart. Create a Secret out of band
+# (External Secrets Operator, Sealed Secrets, or kubectl) with the keys:
+#   RAG_DATABASE_URL, RAG_EMBEDDING_API_KEY, RAG_LLM_API_KEY, RAG_API_KEYS
+existingSecret: runbook-rag-secrets
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: runbook-rag.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+    # No CPU limit: throttling an async API adds latency for no protection.
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+metrics:
+  serviceMonitor:
+    enabled: false   # requires the Prometheus Operator CRDs
+    interval: 30s
+    labels: {}
+
+# Optional scheduled ingestion from a git repository of runbooks.
+ingestion:
+  enabled: false
+  schedule: "0 * * * *"
+  gitRepo: ""        # e.g. https://github.com/org/runbooks.git
+  gitRef: main
+  docsPath: "."      # subdirectory within the repo to ingest
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

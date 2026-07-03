@@ -1,0 +1,62 @@
+{{- if .Values.ingestion.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "runbook-rag.fullname" . }}-ingest
+  labels:
+    {{- include "runbook-rag.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.ingestion.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            {{- include "runbook-rag.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: ingest
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "runbook-rag.serviceAccountName" . }}
+          securityContext:
+            {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          initContainers:
+            - name: fetch-docs
+              image: alpine/git:2.45.2
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              args:
+                - clone
+                - --depth=1
+                - --branch={{ .Values.ingestion.gitRef }}
+                - {{ .Values.ingestion.gitRepo }}
+                - /workspace/docs
+              volumeMounts:
+                - name: workspace
+                  mountPath: /workspace
+          containers:
+            - name: ingest
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              command: ["runbook-rag-ingest"]
+              args: ["/workspace/docs/{{ .Values.ingestion.docsPath }}", "--strict"]
+              env:
+                {{- include "runbook-rag.env" . | nindent 16 }}
+              envFrom:
+                - secretRef:
+                    name: {{ .Values.existingSecret }}
+              volumeMounts:
+                - name: workspace
+                  mountPath: /workspace
+                  readOnly: true
+              resources:
+                {{- toYaml .Values.resources | nindent 16 }}
+          volumes:
+            - name: workspace
+              emptyDir: {}
+{{- end }}

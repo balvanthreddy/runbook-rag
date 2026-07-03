@@ -1,0 +1,13 @@
+runbook-rag {{ .Chart.AppVersion }} deployed as {{ include "runbook-rag.fullname" . }}.
+
+1. The service expects a Secret named "{{ .Values.existingSecret }}" with:
+     RAG_DATABASE_URL, RAG_EMBEDDING_API_KEY, RAG_LLM_API_KEY, RAG_API_KEYS
+   If pods are CrashLooping on startup, verify it exists:
+     kubectl get secret {{ .Values.existingSecret }} -n {{ .Release.Namespace }}
+
+2. Smoke-test from inside the cluster:
+     kubectl run curl --rm -it --image=curlimages/curl --restart=Never -- \
+       curl -s http://{{ include "runbook-rag.fullname" . }}.{{ .Release.Namespace }}.svc/healthz
+
+3. Ingest your runbooks (one-off) or enable .Values.ingestion for scheduled
+   ingestion from a git repository. See docs/deployment.md in the repo.
