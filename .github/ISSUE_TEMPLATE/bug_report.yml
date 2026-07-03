@@ -1,0 +1,60 @@
+name: Bug report
+description: Something is broken
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Ingest docs with ...
+        2. POST /v1/query with ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Retrieval quality (wrong/missing sources)
+        - Ingestion / chunking
+        - Generation / citations
+        - API / auth
+        - Deployment (Helm / Terraform / Docker)
+        - Observability
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: search-output
+    attributes:
+      label: /v1/search output (for retrieval issues)
+      description: >
+        For "it didn't find X" bugs, paste the response of POST /v1/search
+        with the failing question — it localizes the problem immediately.
+      render: json
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        runbook-rag version / image tag:
+        Deployment: compose | helm | other
+        Postgres: version, managed/self-hosted
+        Providers: embedding=…, llm=…
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Structured logs around the failure (redact secrets).
+      render: shell
