@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  lint:
+    name: Lint & type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Ruff lint
+        run: ruff check src tests
+      - name: Ruff format
+        run: ruff format --check src tests
+      - name: Mypy
+        run: mypy src
+
+  unit-tests:
+    name: Unit tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Run unit tests
+        run: pytest -m "not integration"
+
+  integration-tests:
+    name: Integration tests & eval gate
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: runbook
+          POSTGRES_PASSWORD: runbook
+          POSTGRES_DB: runbook_rag
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U runbook -d runbook_rag"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      RAG_TEST_DATABASE_URL: postgresql://runbook:runbook@localhost:5432/runbook_rag
+      RAG_DATABASE_URL: postgresql://runbook:runbook@localhost:5432/runbook_rag
+      RAG_EMBEDDING_PROVIDER: fake
+      RAG_EMBEDDING_DIM: "256"
+      RAG_LLM_PROVIDER: fake
+      RAG_LOG_FORMAT: json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Run full suite with coverage gate
+        run: pytest --cov --cov-report=xml --cov-report=term --cov-fail-under=80
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+      - name: Reset database for eval
+        run: |
+          PGPASSWORD=runbook psql -h localhost -U runbook -d runbook_rag \
+            -c "DROP TABLE IF EXISTS chunks, documents CASCADE;"
+      - name: Ingest sample corpus
+        run: runbook-rag-ingest sample_docs --strict
+      - name: Run golden-set evaluation
+        run: runbook-rag-eval --golden-set evals/golden_set.yaml --report eval-report.json
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: eval-report.json
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: runbook-rag:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  helm:
+    name: Helm lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint chart
+        run: helm lint deploy/helm/runbook-rag
+      - name: Template chart (default values)
+        run: helm template smoke deploy/helm/runbook-rag > /dev/null
+
+  terraform:
+    name: Terraform validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform/envs/dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.8.5"
+      - name: Format check
+        run: terraform fmt -check -recursive
+      - name: Init (no backend)
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        run: terraform validate
