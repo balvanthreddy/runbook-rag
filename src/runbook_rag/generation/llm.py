@@ -95,9 +95,7 @@ class BedrockLLM:
         try:
             import boto3
         except ImportError as exc:  # pragma: no cover
-            raise LLMError(
-                "Bedrock provider requires `pip install runbook-rag[bedrock]`"
-            ) from exc
+            raise LLMError("Bedrock provider requires `pip install runbook-rag[bedrock]`") from exc
         self._model = model
         self._max_tokens = max_tokens
         self._temperature = temperature

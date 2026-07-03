@@ -19,7 +19,7 @@ if TYPE_CHECKING:  # pragma: no cover
 logger = get_logger(__name__)
 
 
-def configure_tracing(app: "FastAPI") -> bool:
+def configure_tracing(app: FastAPI) -> bool:
     endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
     if not endpoint:
         return False

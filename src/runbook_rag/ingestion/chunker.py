@@ -97,8 +97,13 @@ def _pack(paragraphs: list[str], max_chars: int, overlap_chars: int) -> list[str
     for para in paragraphs:
         if len(para) > max_chars:
             flush()
-            for start in range(0, len(para), max_chars - overlap_chars):
-                windows.append(para[start : start + max_chars])
+            if _FENCE_RE.match(para.lstrip()):
+                # A fenced block larger than the window is emitted whole:
+                # exceeding max_chars is a lesser evil than a truncated command.
+                windows.append(para)
+            else:
+                for start in range(0, len(para), max_chars - overlap_chars):
+                    windows.append(para[start : start + max_chars])
             continue
         if current and len(current) + len(para) + 2 > max_chars:
             tail = current[-overlap_chars:] if overlap_chars else ""

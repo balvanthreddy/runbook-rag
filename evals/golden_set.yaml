@@ -1,0 +1,80 @@
+# Golden evaluation set.
+#
+# Each case pins a question to the source documents that must ground the
+# answer. CI runs this with the fake embedding/LLM providers: the keyword
+# retrieval leg is fully real, so these scores gate retrieval and citation
+# plumbing deterministically. Run with real providers to measure semantic
+# retrieval quality (see docs/evaluation.md).
+#
+# Thresholds are floors, not targets — raise them as the corpus and
+# retrieval improve, never lower them to make a regression pass.
+
+thresholds:
+  retrieval_hit_rate: 0.80
+  citation_accuracy: 0.70
+  grounded_rate: 0.75
+
+cases:
+  - id: crashloop-previous-logs
+    question: "How do I see the logs of a crashed container in a CrashLoopBackOff pod?"
+    expected_sources:
+      - kubernetes/pod-crashloopbackoff.md
+    must_include:
+      - "--previous"
+
+  - id: crashloop-oomkilled
+    question: "A pod keeps restarting with exit code 137, what does that mean and what should I do?"
+    expected_sources:
+      - kubernetes/pod-crashloopbackoff.md
+
+  - id: disk-pressure-reclaim
+    question: "A node has DiskPressure, how do I safely reclaim disk space on it?"
+    expected_sources:
+      - kubernetes/node-disk-pressure.md
+
+  - id: disk-pressure-drain
+    question: "How do I cordon and drain a Kubernetes node that cannot be recovered?"
+    expected_sources:
+      - kubernetes/node-disk-pressure.md
+
+  - id: postgres-forced-failover
+    question: "What is the AWS CLI command to force a failover of the prod-app-db RDS instance?"
+    expected_sources:
+      - databases/postgres-failover.md
+    must_include:
+      - "force-failover"
+
+  - id: postgres-before-failover
+    question: "What should I check before performing a manual RDS PostgreSQL failover?"
+    expected_sources:
+      - databases/postgres-failover.md
+
+  - id: tls-check-served-cert
+    question: "How can I check which TLS certificate an endpoint is actually serving with openssl?"
+    expected_sources:
+      - networking/tls-certificate-expiry.md
+
+  - id: tls-letsencrypt-rate-limit
+    question: "cert-manager issuance is failing because of Let's Encrypt rate limits, what are my options?"
+    expected_sources:
+      - networking/tls-certificate-expiry.md
+
+  - id: rollback-gitops
+    question: "What is the preferred GitOps procedure to roll back a bad production deployment?"
+    expected_sources:
+      - ci-cd/deployment-rollback.md
+
+  - id: rollback-migrations
+    question: "Can I roll back a release that included a destructive database migration?"
+    expected_sources:
+      - ci-cd/deployment-rollback.md
+
+  - id: s3-multipart-cleanup
+    question: "What is our policy for incomplete multipart uploads in managed S3 buckets?"
+    expected_sources:
+      - aws/s3-lifecycle-governance.md
+
+  - id: s3-deep-archive-restore
+    question: "How do I restore an object from S3 DEEP_ARCHIVE and which retrieval tier should I use?"
+    expected_sources:
+      - aws/s3-lifecycle-governance.md

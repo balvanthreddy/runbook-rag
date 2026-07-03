@@ -50,9 +50,7 @@ class Answerer:
         )
 
     @staticmethod
-    def _validate_citations(
-        text: str, results: list[SearchResult]
-    ) -> tuple[str, list[Citation]]:
+    def _validate_citations(text: str, results: list[SearchResult]) -> tuple[str, list[Citation]]:
         """Strip invalid markers and build the citation list for valid ones."""
         valid_markers: set[int] = set()
 

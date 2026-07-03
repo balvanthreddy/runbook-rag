@@ -36,11 +36,10 @@ _CONTEXT_FOOTER = "=== END REFERENCE DOCUMENTS ===\n"
 def build_user_prompt(question: str, results: list[SearchResult]) -> str:
     blocks = []
     for marker, result in enumerate(results, start=1):
-        location = f"{result.title} — {result.heading_path}" if result.heading_path else result.title
+        location = result.title
+        if result.heading_path:
+            location = f"{result.title} — {result.heading_path}"
         blocks.append(f"[{marker}] {location} ({result.source_path})\n{result.content}")
 
     context = "\n\n---\n\n".join(blocks)
-    return (
-        f"{_CONTEXT_HEADER}{context}\n{_CONTEXT_FOOTER}\n"
-        f"Question: {question}"
-    )
+    return f"{_CONTEXT_HEADER}{context}\n{_CONTEXT_FOOTER}\nQuestion: {question}"

@@ -39,12 +39,8 @@ class HybridRetriever:
         )
         return fused, degraded
 
-    async def _run_legs(
-        self, question: str
-    ) -> tuple[list[SearchResult], list[SearchResult], bool]:
-        keyword_task = asyncio.create_task(
-            self._store.keyword_search(question, self._candidates)
-        )
+    async def _run_legs(self, question: str) -> tuple[list[SearchResult], list[SearchResult], bool]:
+        keyword_task = asyncio.create_task(self._store.keyword_search(question, self._candidates))
         degraded = False
         try:
             embedding = (await self._embedder.embed([question]))[0]

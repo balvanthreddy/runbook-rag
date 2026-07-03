@@ -84,7 +84,7 @@ class VectorStore:
         embedding_dim: int,
         min_size: int = 2,
         max_size: int = 10,
-    ) -> "VectorStore":
+    ) -> VectorStore:
         pool = await asyncpg.create_pool(dsn, min_size=min_size, max_size=max_size)
         store = cls(pool, embedding_dim)
         await store._ensure_schema()
@@ -106,9 +106,10 @@ class VectorStore:
 
     async def get_checksum(self, source_path: str) -> str | None:
         async with self._pool.acquire() as conn:
-            return await conn.fetchval(
+            checksum = await conn.fetchval(
                 "SELECT checksum FROM documents WHERE source_path = $1", source_path
             )
+        return str(checksum) if checksum is not None else None
 
     async def upsert_document(
         self,
@@ -163,9 +164,14 @@ class VectorStore:
                 """INSERT INTO chunks (document_id, chunk_index, heading_path, content, embedding)
                    VALUES ($1, $2, $3, $4, $5::vector)""",
                 [
-                    (document_id, chunk.chunk_index, chunk.heading_path, chunk.content,
-                     _to_pgvector(embedding))
-                    for chunk, embedding in zip(chunks, embeddings)
+                    (
+                        document_id,
+                        chunk.chunk_index,
+                        chunk.heading_path,
+                        chunk.content,
+                        _to_pgvector(embedding),
+                    )
+                    for chunk, embedding in zip(chunks, embeddings, strict=True)
                 ],
             )
 
@@ -173,14 +179,14 @@ class VectorStore:
 
     async def delete_document(self, source_path: str) -> bool:
         async with self._pool.acquire() as conn:
-            result = await conn.execute(
-                "DELETE FROM documents WHERE source_path = $1", source_path
-            )
-        return result.endswith("1")
+            result = await conn.execute("DELETE FROM documents WHERE source_path = $1", source_path)
+        return bool(result.endswith("1"))
 
     # --- retrieval -----------------------------------------------------
 
     async def vector_search(self, embedding: list[float], limit: int) -> list[SearchResult]:
+        # The only interpolation is a module-level constant column list;
+        # every user-controlled value is bound as a parameter.
         query = f"""
             SELECT {_RESULT_COLUMNS},
                    1 - (c.embedding <=> $1::vector) AS score
@@ -188,7 +194,7 @@ class VectorStore:
             JOIN documents d ON d.id = c.document_id
             ORDER BY c.embedding <=> $1::vector
             LIMIT $2
-        """
+        """  # noqa: S608
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(query, _to_pgvector(embedding), limit)
         return [self._row_to_result(row) for row in rows]
@@ -202,7 +208,7 @@ class VectorStore:
             WHERE c.tsv @@ websearch_to_tsquery('english', $1)
             ORDER BY score DESC
             LIMIT $2
-        """
+        """  # noqa: S608
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(query, text, limit)
         return [self._row_to_result(row) for row in rows]

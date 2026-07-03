@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 import structlog
 from fastapi import FastAPI, Request, Response
@@ -70,8 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="runbook-rag",
-        description="Citation-backed answers to operational questions, "
-        "grounded in your runbooks.",
+        description="Citation-backed answers to operational questions, grounded in your runbooks.",
         version="0.1.0",
         lifespan=_lifespan,
         # Docs stay enabled: the API is read-only and docs carry no secrets.
@@ -89,7 +88,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.middleware("http")
-    async def observe_requests(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def observe_requests(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
         structlog.contextvars.bind_contextvars(request_id=request_id)
         started = time.perf_counter()

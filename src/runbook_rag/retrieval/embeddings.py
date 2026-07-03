@@ -65,8 +65,7 @@ class OpenAICompatibleEmbedder:
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             raise EmbeddingError(
-                f"Embedding backend returned {exc.response.status_code}: "
-                f"{exc.response.text[:500]}"
+                f"Embedding backend returned {exc.response.status_code}: {exc.response.text[:500]}"
             ) from exc
         except httpx.HTTPError as exc:
             raise EmbeddingError(f"Embedding backend unreachable: {exc}") from exc
@@ -74,9 +73,7 @@ class OpenAICompatibleEmbedder:
         payload = response.json()
         vectors = [item["embedding"] for item in payload.get("data", [])]
         if len(vectors) != len(texts):
-            raise EmbeddingError(
-                f"Backend returned {len(vectors)} vectors for {len(texts)} inputs"
-            )
+            raise EmbeddingError(f"Backend returned {len(vectors)} vectors for {len(texts)} inputs")
         for vector in vectors:
             if len(vector) != self.dim:
                 raise EmbeddingError(

@@ -43,12 +43,8 @@ class Timings(BaseModel):
 
 class QueryResponse(BaseModel):
     answer: str
-    grounded: bool = Field(
-        description="True only when the answer carries validated citations"
-    )
-    degraded: bool = Field(
-        description="True when retrieval fell back to keyword-only search"
-    )
+    grounded: bool = Field(description="True only when the answer carries validated citations")
+    degraded: bool = Field(description="True when retrieval fell back to keyword-only search")
     citations: list[CitationOut]
     timings: Timings
 
