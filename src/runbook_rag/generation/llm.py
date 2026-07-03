@@ -127,9 +127,18 @@ class BedrockLLM:
 class FakeLLM:
     """Deterministic stand-in used by tests and offline demos.
 
-    Echoes a short grounded-looking answer that cites the first context
-    block, so the citation pipeline is exercised end to end.
+    Mimics the one behavior of a real model that the pipeline depends on:
+    citing the context block that is actually relevant to the question.
+    Relevance is approximated by term overlap between the question and each
+    block — deterministic, offline, and honest enough that the eval
+    harness's citation-accuracy metric stays meaningful in CI. Blindly
+    citing [1] would score whatever fusion rank noise put on top.
     """
+
+    _BLOCK_RE = re.compile(
+        r"^\[(\d+)\][^\n]*\n(.*?)(?=\n\n---\n\n\[|\n=== END)", re.MULTILINE | re.DOTALL
+    )
+    _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9_.-]+")
 
     def __init__(self, canned: str | None = None) -> None:
         self._canned = canned
@@ -139,10 +148,19 @@ class FakeLLM:
         self.calls.append((system, user))
         if self._canned is not None:
             return self._canned
-        block_count = len(re.findall(r"^\[(\d+)\]", user, flags=re.MULTILINE))
-        if block_count == 0:
+
+        blocks = self._BLOCK_RE.findall(user)
+        if not blocks:
             return "I don't know based on the provided documents."
-        return "Based on the runbook, follow the documented procedure [1]."
+
+        question = user.rsplit("Question:", 1)[-1].lower()
+        question_terms = set(self._TOKEN_RE.findall(question))
+
+        def overlap(block: tuple[str, str]) -> int:
+            return len(question_terms & set(self._TOKEN_RE.findall(block[1].lower())))
+
+        marker = max(blocks, key=overlap)[0]
+        return f"Based on the runbook, follow the documented procedure [{marker}]."
 
     async def aclose(self) -> None:
         return None

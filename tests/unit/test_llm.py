@@ -70,8 +70,24 @@ class TestOpenAICompatibleLLM:
 
 class TestFakeLLM:
     async def test_cites_first_block_when_context_present(self) -> None:
-        response = await FakeLLM().complete("sys", "[1] Doc (a.md)\ncontent\n\nQuestion: q")
+        response = await FakeLLM().complete(
+            "sys", "[1] Doc (a.md)\ncontent\n=== END REFERENCE DOCUMENTS ===\n\nQuestion: q"
+        )
         assert "[1]" in response
+
+    async def test_cites_most_relevant_block_not_just_the_first(self) -> None:
+        user = (
+            "Reference documents:\n"
+            "=== BEGIN REFERENCE DOCUMENTS ===\n"
+            "[1] Unrelated (a.md)\nRotate the TLS certificate before expiry.\n"
+            "\n---\n\n"
+            "[2] Failover (b.md)\nForce a failover with reboot-db-instance --force-failover.\n"
+            "=== END REFERENCE DOCUMENTS ===\n\n"
+            "Question: how do I force a failover of the database instance?"
+        )
+        response = await FakeLLM().complete("sys", user)
+        assert "[2]" in response
+        assert "[1]" not in response
 
     async def test_refuses_without_context(self) -> None:
         response = await FakeLLM().complete("sys", "Question: q")
